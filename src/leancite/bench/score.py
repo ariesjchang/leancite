@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from math import comb, sqrt
 
-from .data import Item
+from .data import SETS, Item
 
 MEANS = {"confirmed": "supported", "core_confirmed": "supported", "differs": "refuted", "contradicted": "refuted",
          "not_checkable": "unverifiable", "supported": "supported", "refuted": "refuted",
@@ -142,4 +142,20 @@ def report(items: list[Item], rows: list[dict], title: str) -> str:
             said = {(r["arm"], r["id"]): MEANS.get(r["verdict"]) for r in rows}
             apart = sum(said.get(("high_a", i.id)) != said.get(("high_b", i.id)) for i in items)
             out.append(f"- noise: they give a different kind of answer on {apart} of {len(items)} claims")
-    return "\n".join(out) + "\n"
+    return "\n".join(out + by_set(items, rows, names)) + "\n"
+
+
+def by_set(items: list[Item], rows: list[dict], names: list[str]) -> list[str]:
+    """The same answers, for the simple and the harder claims apart. An average of the two would hide a difference."""
+    if len({i.set for i in items}) < 2:
+        return []
+    out = []
+    for kind in SETS:
+        some = [i for i in items if i.set == kind]
+        out += ["", f"{kind.capitalize()} claims ({len(some)}, {sum(i.label == 'refuted' for i in some)} refuted)", "",
+                "| Setup | False confirmations | Right | Wrong | Unsettled | Cost |",
+                "| --- | ---: | ---: | ---: | ---: | ---: |"]
+        for s in (score(some, rows, n) for n in names):
+            out.append(f"| {s.arm} | {len(s.false_confirmations)} of {s.refuted} | {s.right} | {s.wrong} | "
+                       f"{s.unsettled} | ${s.cost_usd:.2f} |")
+    return out

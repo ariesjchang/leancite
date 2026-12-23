@@ -34,13 +34,15 @@ class Part:
 
 @dataclass(frozen=True)
 class PartReading:
-    """What one page says about one part. `missing` lists elements of a confirmed part that the page leaves out."""
+    """What one page says about one part. `missing` lists elements of a confirmed part that the page leaves out.
+    `facts` holds the figures a page gives for a part it cannot settle alone, as when a claim compares two years."""
     index: int
     verdict: Literal["confirmed", "differs", "contradicted", "not_addressed"]
     missing: tuple[str, ...] = ()
     differs: str | None = None
     quote: str | None = None
     note: str | None = None
+    facts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,7 @@ class SourceReading:
     parts: tuple[PartReading, ...] = ()
     published_on: str | None = None
     later_change: str | None = None
+    also: tuple[str, ...] = ()            # the other pages, when figures from several were compared
 
     @property
     def access_failed(self) -> bool:
@@ -75,6 +78,7 @@ class PartResult:
     missing: tuple[str, ...] = ()
     differs: str | None = None
     conflict: bool = False
+    also: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -120,7 +124,7 @@ def part_results(sources: list[SourceReading], parts: list[Part]) -> list[PartRe
             continue
         s, p, v = pick
         out.append(PartResult(i, part, "differs" if conflict else v, s.official, s.url, s.publisher, p.quote, p.note,
-                              p.missing, p.differs, conflict))
+                              p.missing, p.differs, conflict, s.also))
     return out
 
 
@@ -161,6 +165,8 @@ def why_not(sources: list[SourceReading]) -> str:
         return "the search proposed no source"
     n: dict[str, int] = {}
     for s in sources:
-        k = s.skipped or ("page could not be read" if not s.page_read else "read, and silent on the claim")
+        k = s.skipped or ("page could not be read" if not s.page_read else
+                          "read, but gives only some of the figures" if any(p.facts for p in s.parts) else
+                          "read, and silent on the claim")
         n[k] = n.get(k, 0) + 1
     return f"{len(sources)} candidate(s): " + "; ".join(f"{k} ({c})" for k, c in n.items())

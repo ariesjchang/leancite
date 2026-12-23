@@ -24,8 +24,9 @@ def page(*parts, official=True, **more):
 class World:
     """A small web: what each search answers, and what a reader says of each page."""
 
-    def __init__(self, searches, pages=None, refuse=()):
-        self.searches, self.pages, self.refuse = list(searches), pages or {}, refuse
+    def __init__(self, searches, pages=None, refuse=(), join=None):
+        self.searches, self.pages, self.refuse, self.join = list(searches), pages or {}, refuse, join
+        self.joined = []
         self.search_prompts, self.read_urls, self.fetched = [], [], []
 
     def search(self, prompt):
@@ -38,6 +39,9 @@ class World:
         return Page("text/plain", url) if url in self.pages else None
 
     def read(self, prompt, page):
+        if prompt.startswith("No single page settles"):
+            self.joined.append((prompt, page.content))
+            return Answer(self.join if isinstance(self.join, str) else json.dumps(self.join), READ)
         assert f"page at {page.content} " in prompt
         self.read_urls.append(page.content)
         x = self.pages[page.content]

@@ -149,8 +149,8 @@ def test_the_pilot_reports_faults_and_a_forecast_and_shows_progress(tmp_path, mo
     items = data.load(CLAIMS, "dev")
     monkeypatch.setitem(cli.PROVIDERS, "openai", lambda: Scripted(items))
     text = cli.pilot_run(CLAIMS, "openai", tmp_path)
-    assert "40 of 40 claims finished" in text and "label refuted" in text and "not results" in text
-    assert "200/200" in capsys.readouterr().err
+    assert "60 of 60 claims finished" in text and "label refuted" in text and "not results" in text
+    assert "300/300" in capsys.readouterr().err
     assert cli.pilot_run(CLAIMS, "openai", tmp_path) == text and not capsys.readouterr().err
     assert "different kind of answer on" in text
     # another version of the code: a new folder, and what the first one spent counts against the limit
@@ -167,11 +167,15 @@ def test_the_test_run_needs_a_frozen_setup_that_a_pilot_has_passed(tmp_path, mon
 
     monkeypatch.setitem(cli.PROVIDERS, "openai", Fake)
     frozen = tmp_path / "frozen.json"
-    with pytest.raises(ProviderError, match="no finished pilot"):
+    with pytest.raises(ProviderError, match="60 development claims"):
         cli.freeze(CLAIMS, "openai", tmp_path, frozen)
     with pytest.raises(ValueError, match="frozen"):
         cli.test_run(CLAIMS, "openai", tmp_path, frozen)
-    text = cli.pilot_run(CLAIMS, "openai", tmp_path, quick=True)
+    text = cli.pilot_run(CLAIMS, "openai", tmp_path, quick=True, only="simple")
+    assert "for the simple claims" in text
+    with pytest.raises(ProviderError, match="20 development claims"):       # one set alone is not enough
+        cli.freeze(CLAIMS, "openai", tmp_path, frozen)
+    assert "20 of 20 claims finished" in cli.pilot_run(CLAIMS, "openai", tmp_path, only="harder")
     assert "40 of 40 claims finished" in text and "high_b" not in text and "| memory" not in text
     assert "Commit and tag" in cli.freeze(CLAIMS, "openai", tmp_path, frozen)
     with monkeypatch.context() as m:      # any later edit to the code is refused
@@ -184,7 +188,7 @@ def test_the_test_run_needs_a_frozen_setup_that_a_pilot_has_passed(tmp_path, mon
         with pytest.raises(ProviderError, match="not finished"):
             cli.repeat_run(CLAIMS, "openai", tmp_path, frozen)
     got = cli.test_run(CLAIMS, "openai", tmp_path, frozen)
-    assert got.startswith("TEST RUN\n") and "124 claims, 56 of them refuted" in got
+    assert got.startswith("TEST RUN\n") and "162 claims, 74 of them refuted" in got
     monkeypatch.setattr(cli.score, "judge", lambda a, b: (False, ""))
     with pytest.raises(ProviderError, match="nothing to repeat"):
         cli.repeat_run(CLAIMS, "openai", tmp_path, frozen)
@@ -211,7 +215,7 @@ def test_a_whole_smoke_run_works_through_both_apis_and_keeps_the_key_out_of_its_
         s = smoke.summary(name, SMOKE, rows, smoke.finished(rows))
         assert (s.claims, s.problems, s.false_confirmations, s.wrong) == (6, (), 6, 8)
         assert s.cost_usd == 12 * D("0.056")
-        assert rows[0]["sources"] == [{"url": "https://a.example/1", "outcome": "read"}]
+        assert rows[0]["sources"] == [{"url": "https://a.example/1", "outcome": "read", "facts": []}]
         assert all("sk-secret" not in f.read_text() for f in (tmp_path / name).iterdir())
 
 

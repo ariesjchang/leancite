@@ -73,6 +73,23 @@ def check(claim: Claim, search: Search, read: Read, fetch: Callable[[str], Page 
             calls.append(("read", a))
             done.append(parsing.reading(a.text, s, len(parts), "fetched"))
 
+    def join(done: list[SourceReading], parts: list[Part]) -> list[SourceReading]:
+        """Parts that no page settled, decided by comparing the figures that two or more pages gave for them."""
+        gave = {(r.index, s.url): (s, p.facts) for r in part_results(done, parts) if r.verdict is None
+                for s in done for p in s.parts if p.index == r.index and p.facts}
+        pages: dict[int, list[SourceReading]] = {}
+        for (i, _), (s, _) in gave.items():
+            pages.setdefault(i, []).append(s)
+        pages = {i: ss for i, ss in pages.items() if len(ss) > 1}
+        if not pages:
+            return []
+        listing = "\n".join(f"{i}. {parts[i].text}" for i in pages)
+        facts = "\n\n".join(f"For part {i}, from {s.url}:\n" + "\n".join(f"- {f}" for f in gave[i, s.url][1])
+                            for i, ss in pages.items() for s in ss)
+        a = read(prompts.JOIN.format(parts=listing, **ctx), Page("text/plain", facts))
+        calls.append(("read", a))
+        return parsing.joined(a.text, pages)
+
     def finish(r: Result) -> Result:
         return replace(r, calls=tuple(calls))
 
@@ -103,4 +120,4 @@ def check(claim: Claim, search: Search, read: Read, fetch: Callable[[str], Page 
     if second_search and failed and not settled(done, parts):
         again = parsing.candidates(ask(prompt + prompts.RETRY.format(hosts=", ".join(failed))), REDIRECT_HOSTS)
         read_all([s for s in again if host(s.url) not in failed], done, parts, limit)
-    return finish(combine(parts, done))
+    return finish(replace(combine(parts, done + join(done, parts)), sources=tuple(done)))

@@ -18,10 +18,15 @@ These rules were set before any test claim was run.
 - **Low effort must pass twice,** because one run could pass by luck.
 - **Only measured costs count.** Any cost in doubt counts against the saving.
 
+The rules apply to all test claims together. The simple and the harder claims are also shown apart, because
+an average could hide a difference. Each set alone is too small to carry a verdict.
+
 ## What keeps it honest
 
-- **Faults were fixed on separate claims.** The 40 development claims were used for that, and their
-  scores are not results. The test claims were not used.
+- **Faults were fixed on separate claims.** The 60 development claims are used for that, and their
+  scores are not results. The test claims are not used.
+- **The harder claims came later.** The checker made few mistakes on the first 40 development claims, so 58
+  harder ones were added before any test claim was run.
 - **The setup is frozen.** `benchmark/frozen.json` records the model, prompts, code and claims.
   The test refuses to run on anything else.
 - **No claim is dropped or relabelled after the results are seen.** A label found to be wrong is

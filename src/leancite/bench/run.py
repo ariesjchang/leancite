@@ -73,9 +73,11 @@ def _judge(item: Item, arm: Arm, provider: Provider, ledger: Ledger) -> dict:
         r = check(Claim(item.text, item.as_of), lambda p: paid("search", lambda: provider.search(p, arm.effort)),
                   lambda p, page: paid("read", lambda: provider.read(p, page)), provider.fetch, provider.allow)
         verdict, reason, url = r.verdict, r.reason, r.url
-        sources = [{"url": s.url, "outcome": s.skipped or ("read" if s.page_read else "unreadable")} for s in r.sources]
+        sources = [{"url": s.url, "outcome": s.skipped or ("read" if s.page_read else "unreadable"),
+                    "facts": [f for p in s.parts for f in p.facts]} for s in r.sources]
         parts = [{"text": p.part.text, "core": p.part.core, "verdict": p.verdict, "official": p.official, "url": p.url,
-                  "missing": p.missing, "differs": p.differs, "note": p.note, "conflict": p.conflict} for p in r.parts]
+                  "also": p.also, "missing": p.missing, "differs": p.differs, "note": p.note, "conflict": p.conflict}
+                 for p in r.parts]
     answers = [a for _, a in calls]
     searched = [a for s, a in calls if s == "search"]
     return {"id": item.id, "arm": arm.name, "verdict": verdict, "reason": reason, "url": url,

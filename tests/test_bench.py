@@ -27,7 +27,7 @@ def rows_for(tmp_path, items=ITEMS, arms=ARMS, limit=D(1000)):
 
 def test_the_labels_match_the_review_and_no_record_is_in_both_splits():
     review = {r["id"]: r["review_label"] for r in csv.DictReader((BENCH / "labels.csv").open(encoding="utf-8"))}
-    assert all(review[i.id] == i.label for i in ITEMS) and len(review) == len(ITEMS) == 164
+    assert all(review[i.id] == i.label for i in ITEMS) and len(review) == len(ITEMS) == 222
     groups = {}
     for r in RAW:
         groups.setdefault(r["group"], set()).add(r["split"])
@@ -53,9 +53,9 @@ def test_the_dry_run_scores_exactly_what_was_scripted(tmp_path):
     for arm in ("high_a", "high_b", "medium", "low"):
         s, effort = score.score(ITEMS, rows, arm), arm.split("_")[0]
         assert len(s.false_confirmations) == WRONGLY_CONFIRMS[effort] and s.unsettled == UNSETTLED[effort]
-        assert s.wrong == WRONGLY_CONFIRMS[effort] and s.right + s.wrong + s.unsettled == 164
-    assert score.score(ITEMS, rows, "memory").unsettled == 164
-    assert score.score(ITEMS, rows, "low").cost_usd == D("0.04") * 164 + D("0.01") * 144
+        assert s.wrong == WRONGLY_CONFIRMS[effort] and s.right + s.wrong + s.unsettled == 222
+    assert score.score(ITEMS, rows, "memory").unsettled == 222
+    assert score.score(ITEMS, rows, "low").cost_usd == D("0.04") * 222 + D("0.01") * 194
 
 
 def test_a_provider_is_never_shown_the_answer(tmp_path):
@@ -130,7 +130,7 @@ def S(arm, wrong, cost, measured=True, refuted=56):
 
 def test_a_claim_with_no_answer_stays_in_the_denominator():
     s = score.score(ITEMS, [], "high_a")
-    assert (s.claims, s.unsettled, s.cost_is_measured) == (164, 164, False)
+    assert (s.claims, s.unsettled, s.cost_is_measured) == (222, 222, False)
 
 
 def test_safe_needs_a_measured_saving_and_at_most_one_new_false_confirmation():
@@ -154,6 +154,16 @@ def test_a_cascade_pays_for_both_checks_when_it_escalates():
             row("b", "low", "not_found", "1"), row("b", "high_a", "differs", "3")]
     got = {r["id"]: (r["verdict"], r["cost_usd"]) for r in score.cascade(rows, "low", "high_a", ("supported",), "x")}
     assert got == {"a": ("confirmed", "1"), "b": ("differs", "4")}
+
+
+def test_the_two_sets_are_also_shown_apart(tmp_path):
+    rows, _ = rows_for(tmp_path)
+    text = score.report(ITEMS, rows, "x")
+    assert "Simple claims (164, 70 refuted)" in text and "Harder claims (58, 29 refuted)" in text
+    parts = [score.score([i for i in ITEMS if i.set == k], rows, "low") for k in data.SETS]
+    whole = score.score(ITEMS, rows, "low")
+    assert sum(p.right for p in parts) == whole.right and sum(p.cost_usd for p in parts) == whole.cost_usd
+    assert "Harder" not in score.report([i for i in ITEMS if i.set == "simple"], rows, "x")
 
 
 def test_intervals():

@@ -19,7 +19,7 @@ from .providers import PROVIDERS, ProviderError
 CLAIMS = Path("benchmark/claims.jsonl")
 RUNS = Path("runs")
 FROZEN = Path("benchmark/frozen.json")
-PILOT_LIMIT_USD, TEST_LIMIT_USD = Decimal(40), Decimal(155)
+PILOT_LIMIT_USD, TEST_LIMIT_USD = Decimal(72), Decimal(100)
 REPEAT_LIMIT_USD = Decimal(15)
 LOW_AGAIN = (Arm("low_b", "low"),)
 QUICK = tuple(a for a in ARMS if a.name not in ("high_b", "memory"))
@@ -71,15 +71,15 @@ def smoke_run(claims: Path, name: str, runs: Path) -> str:
     return note + smoke.report(items, {name: _rows(out)})
 
 
-def pilot_run(claims: Path, name: str, runs: Path, quick: bool = False) -> str:
+def pilot_run(claims: Path, name: str, runs: Path, quick: bool = False, only: str | None = None) -> str:
     """Each version of the code gets its own folder. The limit is for all pilots together. A quick one leaves out the
-    second high run and the memory setup."""
-    items, arms = data.load(claims, "dev"), QUICK if quick else ARMS
-    out = runs / f"pilot-{name}-{code()[:8]}{'-quick' if quick else ''}"
+    second high run and the memory setup. `only` takes one set of claims."""
+    items, arms = data.load(claims, "dev", only), QUICK if quick else ARMS
+    out = runs / f"pilot-{name}-{code()[:8]}{f'-{only}' if only else ''}{'-quick' if quick else ''}"
     before = sum((Ledger(f, Decimal(0)).committed for f in runs.glob("pilot-*/calls.jsonl") if f.parent != out),
                  Decimal(0))
     note = paid_run(claims, items, arms, name, out, PILOT_LIMIT_USD - before)
-    return note + pilot_report(claims, items, arms, _rows(out))
+    return note + pilot_report(claims, items, arms, _rows(out), only)
 
 
 def finished(items: list[data.Item], arms: tuple[Arm, ...], rows: list[dict]) -> int:
@@ -87,7 +87,8 @@ def finished(items: list[data.Item], arms: tuple[Arm, ...], rows: list[dict]) ->
     return sum(all((i.id, a.name) in got for a in arms) for i in items)
 
 
-def pilot_report(claims: Path, items: list[data.Item], arms: tuple[Arm, ...], rows: list[dict]) -> str:
+def pilot_report(claims: Path, items: list[data.Item], arms: tuple[Arm, ...], rows: list[dict],
+                 only: str | None = None) -> str:
     """The scores, every answer that was not right, and what the test run would cost."""
     label = {i.id: i.label for i in items}
     text = score.report(items, rows, "PILOT on the development claims, to find faults. These are not results.")
@@ -100,21 +101,24 @@ def pilot_report(claims: Path, items: list[data.Item], arms: tuple[Arm, ...], ro
         spent = {a.name: sum((Decimal(r["cost_usd"]) for r in rows if r["arm"] == a.name), Decimal(0)) for a in arms}
         full = sum(spent.values(), Decimal(0)) + (spent["high_a"] if "high_b" not in spent else 0)
         out += ["", f"{whole} of {len(items)} claims finished. At this cost, the test run would come to about "
-                    f"US${full / whole * len(data.load(claims, 'test')):.0f}."]
+                    f"US${full / whole * len(data.load(claims, 'test', only)):.0f}"
+                    f"{f' for the {only} claims' if only else ''}."]
     return "\n".join([*out, ""])
 
 
 def freeze(claims: Path, name: str, runs: Path, frozen: Path) -> str:
-    """Records the setup that the test run must match. It needs a finished pilot of exactly this code."""
+    """Records the setup that the test run must match. Pilots of exactly this code must have taken every development
+    claim through high, medium and low. They may be several, one for each set of claims."""
     if (runs / f"test-{name}").exists():
         raise ProviderError("the test run has begun, so its setup can no longer change")
     items = data.load(claims, "dev")
-    done = [d for d, arms in ((runs / f"pilot-{name}-{code()[:8]}", ARMS), (runs / f"pilot-{name}-{code()[:8]}-quick",
-            QUICK)) if finished(items, arms, _rows(d)) == len(items)]
-    if not done:
-        raise ProviderError("no finished pilot of this version of the code; run one first")
+    done = sorted(runs.glob(f"pilot-{name}-{code()[:8]}*"))
+    left = len(items) - finished(items, QUICK, [r for d in done for r in _rows(d)])
+    if left:
+        raise ProviderError(f"{left} development claims have no finished pilot with this version of the code")
     frozen.write_text(json.dumps(_spec(claims, name), indent=2) + "\n", encoding="utf-8")
-    return f"Frozen in {frozen}, on the strength of {done[0]}. Commit and tag it before the test run.\n"
+    strength = ", ".join(str(d) for d in done)
+    return f"Frozen in {frozen}, on the strength of {strength}. Commit and tag it before the test run.\n"
 
 
 def _spec(claims: Path, name: str) -> dict:
@@ -159,10 +163,10 @@ def _rows(out: Path) -> list[dict]:
 
 
 PLANS = {"smoke": (f"Up to {len(smoke.IDS)} claims at low and high effort", smoke.LIMIT_USD),
-         "pilot": ("The 40 development claims in all five setups, counting earlier pilots", PILOT_LIMIT_USD),
-         "quick": ("The 40 development claims at high, medium and low, counting earlier pilots", PILOT_LIMIT_USD),
-         "test": ("The 124 test claims in all five setups, once", TEST_LIMIT_USD),
-         "again": ("The 124 test claims at low effort, a second time", REPEAT_LIMIT_USD)}
+         "pilot": ("The development claims in all five setups, counting earlier pilots", PILOT_LIMIT_USD),
+         "quick": ("The development claims at high, medium and low, counting earlier pilots", PILOT_LIMIT_USD),
+         "test": ("The 162 test claims in all five setups, once", TEST_LIMIT_USD),
+         "again": ("The 162 test claims at low effort, a second time", REPEAT_LIMIT_USD)}
 
 
 def main() -> None:
@@ -173,9 +177,10 @@ def main() -> None:
     d.add_argument("--out", type=Path, help="keep the run's files here")
     s = sub.add_parser("smoke", help="try a live provider on six claims, or compare the two")
     s.add_argument("what", choices=(*PROVIDERS, "compare"))
-    t = sub.add_parser("pilot", help="every setup on the 40 development claims, with one live provider")
+    t = sub.add_parser("pilot", help="every setup on the development claims, with one live provider")
     t.add_argument("what", choices=tuple(PROVIDERS))
     t.add_argument("--quick", action="store_true", help="only one high run, medium and low")
+    t.add_argument("--set", choices=data.SETS, dest="only", help="only this set of claims")
     z = sub.add_parser("freeze", help="record the setup that the test run must match")
     z.add_argument("what", choices=tuple(PROVIDERS))
     z.add_argument("--runs", type=Path, default=RUNS)
@@ -201,7 +206,7 @@ def main() -> None:
         elif a.command == "smoke":
             text = smoke_run(a.claims, a.what, a.runs)
         elif a.command == "pilot":
-            text = pilot_run(a.claims, a.what, a.runs, a.quick)
+            text = pilot_run(a.claims, a.what, a.runs, a.quick, a.only)
         else:
             text = (repeat_run if a.low_again else test_run)(a.claims, a.what, a.runs, FROZEN)
     except (ProviderError, ValueError, httpx.HTTPError) as e:

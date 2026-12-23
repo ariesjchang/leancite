@@ -1,40 +1,59 @@
 # Benchmark
 
-164 short claims whose answers are on public record: 74 supported, 70 refuted, 20 unverifiable. 112 are in English and
-52 in Korean. The development split has 40 claims and the test split 124; no source record appears in both.
+222 short claims in two sets, 151 in English and 71 in Korean. The supported and refuted ones are settled by public
+records. No fact is tested in both splits.
+
+| Set | Supported | Refuted | Unverifiable | Development | Test |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Simple | 74 | 70 | 20 | 40 | 124 |
+| Harder | 21 | 29 | 8 | 20 | 38 |
 
 **The refuted claims are false on purpose.** Do not quote any claim without its label.
 
 | File | Contents |
 | --- | --- |
-| `claims.jsonl` | The claims, each with its label, the record behind it and the kind of error used |
+| `claims.jsonl` | The claims, each with its label, its set, the record behind it and what makes it hard |
 | `labels.csv` | The label and note from the review of each claim |
 | `SOURCES.md` | Reuse terms and credits |
 | `frozen.json` | The exact setup that the test run must match |
 
 ## How the claims were made
 
-Claude Opus 5.6 drafted the claims on 21 December 2026 from public records: the World Bank, SEC EDGAR, the US Treasury,
-USGS, the FDA, NASA JPL, the Federal Register and NHTSA. Refuted claims copy mistakes that writers make, such as the
-right figure for the wrong year, or a report date given as a start date.
+Claude Opus 5.6 drafted the claims from public records: the World Bank, SEC EDGAR, the US Treasury, USGS, the FDA, NASA,
+the Federal Register and NHTSA.
+
+**Simple claims** (21 December 2026) mostly name their source and state one fact. Refuted ones copy mistakes that writers
+make, such as the right figure for the wrong year, or a report date given as a start date.
+
+**Harder claims** (23 December 2026) are written the way a news item or a post would put them. They were written for this
+benchmark, not collected from real posts. Each is hard in one main way:
+
+| `trap` | Claims | What makes it hard |
+| --- | ---: | --- |
+| `outdated` | 15 | It was true once, or was widely reported, and the record has since changed |
+| `several_facts` | 11 | Several facts in one sentence, and one may be wrong |
+| `relative_wording` | 11 | "Nearly halved" or "more than a third": the checker must find two figures and compare them |
+| `not_checkable` | 8 | A forecast, a judgement or a what-if about a real subject |
+| `wrong_conclusion` | 7 | The facts are right and the conclusion drawn from them is not |
+| `no_source_named` | 6 | One fact, with nothing to say where to look |
 
 ## How they were labelled
 
-Aries Chang labelled every claim against its linked record, in a sheet that did not show the drafted labels. GPT Sol 6.2
-Work and Claude Sonnet 5.6 then checked his labels, and arranged the notes and their links. The work was finished on
-22 December 2026.
+Aries Chang labelled every claim against its linked record, in a sheet that did not show the drafted labels. GPT Sol
+6.2 Work and Claude Sonnet 5.6 then checked his labels, and arranged the notes and their links.
+The simple claims were finished on 22 December 2026 and the harder ones on 23 December.
 
-No label was reversed. Five other drafts were dropped at this stage, before any model was tested, because their wording
-could be read in more than one way.
+No supported claim turned out to be refuted, or the reverse. Seven other drafts, five simple and two harder, were dropped
+at this stage because their wording could be read in more than one way. None of them had been given to the checker.
 
 ## Limitations
 
-- **Simple claims.** Most name their source and state one fact. Scores here do not show how the checker does on claims
-  with several parts, no named source or loose wording.
-- **Well-known facts.** A model can answer many of these claims from memory, so the memory setup is always reported
+- **Written, not collected.** Even the harder claims were made to be checked. Real posts are messier, so scores here may
+  not carry over to them.
+- **Well-known facts.** A model can answer many of the simple claims from memory, so the memory setup is always reported
   beside the others.
-- **One labeller.** The labels are one person's, checked by two models. A model related to either may find the benchmark
-  easier than another would.
+- **One labeller.** The labels are one person's, checked by two models. Claude drafted every claim. A model related to
+  any of them may find the benchmark easier than another would.
 - **Few sources.** US agencies supply most of the records.
-- **Small test split.** With 56 refuted claims, only large differences between setups can be seen.
-- **A fixed date.** Agencies revise their data. Each claim is judged as of 21 December 2026.
+- **Small test split.** With 74 refuted claims, 18 of them harder, only large differences between setups can be seen.
+- **A fixed date.** Agencies revise their data. Each claim is judged as of the date it was drafted.

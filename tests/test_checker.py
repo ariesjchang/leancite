@@ -7,6 +7,7 @@ from leancite.prompts import QUOTE_WORDS
 from leancite.web import Page
 
 GOV, NEWS = "https://gov.example/x", "https://news.example/y"
+OLD, NEW = "https://gov.example/2022", "https://gov.example/2025"
 
 
 def go(w, claim=None, **kw):
@@ -106,3 +107,51 @@ def test_a_page_with_no_text_is_not_paid_for():
     w.fetch = lambda url: Page("application/pdf", b"%PDF broken")
     got = go(w)
     assert got.verdict == "not_found" and not w.read_urls and got.sources[0].access_failed
+
+
+# --- figures that no one page states together
+
+def two_years(join, old=("Net income 2022: 4,492 million",), new=("Net income 2025: 10,981 million",), **more):
+    pages = {OLD: page(says(0, "not_addressed", facts=old)), NEW: page(says(0, "not_addressed", facts=new))}
+    return World([found([part("more than doubled"), *more.pop("extra", [])], NEW, OLD)], pages | more, join=join)
+
+
+def test_figures_from_two_pages_are_compared_in_one_more_call():
+    for verdict in ("confirmed", "contradicted"):
+        w = two_years({"parts": [says(0, verdict)]})
+        got = go(w)
+        prompt, facts = w.joined[0]
+        assert got.verdict == verdict and len(w.joined) == 1 and "0. more than doubled" in prompt
+        assert "4,492" in facts and "10,981" in facts and OLD in facts and NEW in facts
+        assert (got.parts[0].url, got.parts[0].also, got.parts[0].official) == (NEW, (OLD,), True)
+        assert [s.url for s in got.sources] == [NEW, OLD] and [k for k, _ in got.calls] == ["search", *["read"] * 3]
+
+
+def test_a_comparison_is_official_only_when_every_page_is():
+    w = two_years({"parts": [says(0, "confirmed")]})
+    w.pages[OLD]["official"] = False
+    got = go(w)
+    assert got.verdict == "confirmed" and not got.official
+
+
+def test_nothing_is_compared_without_figures_from_two_pages():
+    for w in (two_years({}, old=()), two_years({}, old=[1, None, " "]), two_years({}, old="4,492")):
+        got = go(w)
+        assert got.verdict == "not_found" and not w.joined
+
+
+def test_a_part_that_a_page_settled_is_left_alone():
+    w = two_years({"parts": [says(0, "contradicted")]})
+    w.pages[OLD]["parts"][0] = says(0, "confirmed", facts=["ignored"])
+    assert go(w).verdict == "confirmed" and not w.joined
+    w = two_years({"parts": [says(0, "confirmed"), says(1, "contradicted")]}, extra=[part("b")])
+    w.pages[NEW]["parts"].append(says(1, "confirmed"))
+    got = go(w)                           # the comparison was not asked about part 1, so its answer there is dropped
+    assert got.verdict == "confirmed" and "1. b" not in w.joined[0][0]
+
+
+def test_a_broken_or_undecided_comparison_changes_nothing():
+    for bad in ("", "sorry", "[]", {}, {"parts": "x"}, {"parts": [says(0, "not_addressed")]},
+                {"parts": [says(7, "confirmed")]}, {"parts": [says(0, "yes")]}):
+        got = go(two_years(bad))
+        assert got.verdict == "not_found" and "only some of the figures (2)" in got.reason

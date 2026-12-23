@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+dist/
+# run outputs can hold provider answers: check the provider's terms before sharing any
+runs/
+tmp/

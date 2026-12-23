@@ -1,0 +1,35 @@
+{
+  "package": "0.1.0",
+  "code": "610d062f2a8f82e3",
+  "prompts": "d74d857094cf74e2",
+  "claims": "23cf81a3a1d5042d",
+  "provider": "OpenAI gpt-6.2-sol, up to 6 searches, reads at medium",
+  "arms": [
+    {
+      "name": "high_a",
+      "effort": "high",
+      "memory_only": false
+    },
+    {
+      "name": "high_b",
+      "effort": "high",
+      "memory_only": false
+    },
+    {
+      "name": "medium",
+      "effort": "medium",
+      "memory_only": false
+    },
+    {
+      "name": "low",
+      "effort": "low",
+      "memory_only": false
+    },
+    {
+      "name": "memory",
+      "effort": "high",
+      "memory_only": true
+    }
+  ],
+  "second_search": false
+}

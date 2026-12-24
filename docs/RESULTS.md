@@ -32,9 +32,9 @@ The simple and the harder claims, right answers only:
 
 ## What this supports
 
-- **Cheaper checks were safe enough.** Both runs of low effort and the one run of medium passed the rule in
-  [METHOD.md](METHOD.md). Savings are measured against high's first run. Against its cheaper second run,
-  medium saves 31% and low 51 to 57%.
+- **Cheaper checks were safe, with room to spare.** The rule in [METHOD.md](METHOD.md) allowed one false
+  confirmation more than high effort. Both runs of low and the one run of medium had none. Savings are
+  measured against high's first run. Against its cheaper second run, medium saves 31% and low 51 to 57%.
 - **Effort bought a few more settled answers.** Low left 5 or 6 claims undecided, and high 2 or 3.
 - **Low first, then high, looks like the best value.** Sending only low's undecided claims on to high would have
   given 159 right for $10.52. This is worked out from the saved answers, not run on its own.

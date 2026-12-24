@@ -15,7 +15,7 @@ These rules were set before any test claim was run.
 - **High effort must earn its place as the yardstick.** If it confirms 10% or more of the false claims,
   that is the finding, and nothing is said about savings.
 - **A cheaper setup is safe** if it costs at least 20% less and confirms at most one false claim that
-  high effort does not.
+  high effort does not. **Low and medium did better than this: neither confirmed any false claim.**
 - **Low effort must pass twice,** because one run could pass by luck.
 - **Only measured costs count.** Any cost in doubt counts against the saving.
 

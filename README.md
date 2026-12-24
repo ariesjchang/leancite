@@ -1,8 +1,31 @@
 # leancite
 
-Checks a factual claim against primary sources, one part at a time, and measures when a cheaper check is still safe.
+Higher reasoning effort costs more, but isn't always more accurate. leancite checks factual claims at low,
+medium and high effort and compares the accuracy, mistakes and cost of each, so you can choose the cheapest
+setting that is still reliable.
 
-**Status: no results yet.** The checker works. The test claims have not been run.
+Every claim is checked against primary sources, such as company filings, official statistics and regulators'
+records. leancite splits the claim into parts, reads the records and shows which page settled each part.
+When the evidence isn't there, it says so instead of guessing.
+
+Results from 162 test claims in English and Korean:
+
+- **No false claim was confirmed.** 74 of the claims were false, and none got through at any setting.
+- **The cheapest setting was nearly as accurate as the most expensive.** Low effort got 96% right for about
+  6 cents a claim. High effort got 98% right for 13 to 14 cents.
+- **Searching settled more claims than memory.** Without searching, the same model got 88% right, left 19 claims
+  undecided and had no sources to show.
+
+| Reasoning effort | Right, of 162 | Undecided | Wrong | False claims confirmed | Cost per claim |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| High, two runs | 158 and 159 | 3 and 2 | 1 and 1 | 0 | $0.14 and $0.13 |
+| Medium | 159 | 3 | 0 | 0 | $0.09 |
+| Low, two runs | 155 and 156 | 6 and 5 | 1 and 1 | 0 | $0.06 |
+| Memory only, no search | 142 | 19 | 1 | 0 | under $0.01 |
+
+Effort here is the model's reasoning effort while it searches. Pages are read at the same effort throughout.
+Memory confirmed no false claims either, so this test does not show that searching is what stops them.
+[The full results](docs/RESULTS.md) cover what the test can and cannot show, and what went wrong.
 
 ## How it works
 
@@ -34,11 +57,12 @@ You need [uv](https://docs.astral.sh/uv/). These commands are free: they use no 
 ```sh
 uv sync
 uv run pytest
+uv run leancite results
 uv run leancite dry-run
 ```
 
-The dry run sends all 222 benchmark claims through every setup with made-up answers. Its table shows that
-the pipeline works, not how well any model does.
+`results` works out the published tables again from the saved answers. The dry run sends all 222 benchmark
+claims through every setup with made-up answers, so it shows that the pipeline works, not how well any model does.
 
 ## Check a claim
 
@@ -65,33 +89,47 @@ print(result.verdict, result.url)
 | `not_found` | No page that could be read speaks to the claim |
 | `not_checkable` | No record could settle it, as with a forecast or an opinion |
 
-To use another model, pass your own `search(prompt)` and `read(prompt, page)`. Each returns an `Answer`.
+leancite judges records; how they are found is up to you. To use another model or data source, pass your own
+`search(prompt)`, `read(prompt, page)` and `fetch(url)`. The first two return an `Answer`, and `fetch` a `Page`.
+
+## Compare your own models
+
+Find the cheapest reasoning effort that is reliable enough for your model and your claims:
+
+```sh
+uv run leancite compare openai                                # free: shows what it would do
+uv run leancite compare openai --limit 5 --spend              # paid: stops at about US$5
+uv run leancite compare my_models.py:Mine --claims my_claims.jsonl --spend
+```
+
+It runs the same claims at low, medium and high effort and shows what each got right, confirmed wrongly and cost.
+[docs/YOUR-MODELS.md](docs/YOUR-MODELS.md) explains how to add another model or provider, and how to write your claims.
 
 ## The benchmark
 
-222 labelled claims, in English and Korean, compare low, medium and high search effort with answers
-from memory. 164 are simple: most name their source and state one fact. The other 58 are harder: several
-facts at once, no source named, loose wording, out-of-date news or a wrong conclusion. Some of the claims
-are **deliberately false**; use them only with their labels.
+222 labelled claims, in English and Korean. 164 are simple: most name their source and state one fact.
+The other 58 are harder: several facts at once, no source named, loose wording, out-of-date news or a
+wrong conclusion. Some of the claims are **deliberately false**; use them only with their labels.
 
 - [benchmark/README.md](benchmark/README.md): how the claims were made and labelled, and their limitations
 - [benchmark/SOURCES.md](benchmark/SOURCES.md): credits and reuse terms
 - [docs/METHOD.md](docs/METHOD.md): how the test works, and the rules set before it
-
-Without `--spend`, these commands only show what they would do. With it, they make paid calls up to the
-limit shown, and a stopped run carries on where it left off.
-
-```sh
-uv run leancite pilot openai --spend     # the 60 development claims
-uv run leancite freeze openai            # after a pilot: record the setup the test run must match
-uv run leancite test openai --spend      # the 162 test claims
-```
+- [docs/RESULTS.md](docs/RESULTS.md): what the test found
 
 ## How it was made
 
-This is a personal project by Aries Chang, who architects its design and labels the benchmark.
+This is a personal project by [Aries Chang](https://github.com/ariesjchang), who architects its design and
+labels the benchmark.
 
 AI models used:
 
 - Claude Opus 5.6: assisted planning the architecture, implemented code and tests, and drafted claims.
 - GPT Sol 6.2 Work, Claude Sonnet 5.6: reviewed labels and arranged the notes and links.
+
+## Licence
+
+- **Code and documentation:** [MIT](LICENSE).
+- **The benchmark**, everything in `benchmark/`: [CC BY 4.0](benchmark/LICENSE). Credit "leancite benchmark by Aries Chang"
+  with a link to this repository, and say if you changed anything.
+
+The facts come from public records, which keep [their own terms](benchmark/SOURCES.md).

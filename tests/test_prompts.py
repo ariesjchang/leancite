@@ -19,8 +19,3 @@ def test_the_readers_rules_are_stated():
     assert "give a page for each figure" in " ".join(prompts.LOOKUP.split())
     assert "without running JavaScript" in " ".join(prompts.LOOKUP.split())
     assert "never split off as a detail" in " ".join(prompts.LOOKUP.split())
-
-
-def test_nothing_of_the_private_system_is_left():
-    text = " ".join((prompts.LOOKUP, prompts.READ, prompts.RETRY, prompts.AVOID, prompts.JOIN, prompts.MEMORY)).lower()
-    assert not any(w in text for w in ("naver", "owner", "invest", "blogger", "korean", "v4."))

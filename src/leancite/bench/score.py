@@ -114,7 +114,8 @@ def note(s: Score) -> str:
     return f" (${s.unsure_usd:.2f} of it unsure)" if s.unsure_usd else ""
 
 
-def report(items: list[Item], rows: list[dict], title: str) -> str:
+def report(items: list[Item], rows: list[dict], title: str, enough: int = 0) -> str:
+    """With fewer false claims than `enough`, no setup is called safe or unsafe."""
     names = list(dict.fromkeys(r["arm"] for r in rows))
     out = [title, "", f"{len(items)} claims, {sum(i.label == 'refuted' for i in items)} of them refuted", "",
            "| Setup | False confirmations (95% interval) | Right | Wrong | Unsettled | Cost |",
@@ -134,6 +135,8 @@ def report(items: list[Item], rows: list[dict], title: str) -> str:
         for n, s in scores.items():
             if n not in ("high_a", "high_b", "memory"):
                 ok, why = judge(s, deep)
+                if ok and deep.refuted < enough:
+                    ok, why = None, f"{why}, but {deep.refuted} false claim(s) are too few to call it safe"
                 out.append(f"- {n}: {'safe' if ok else 'cannot say' if ok is None else 'not safe'}: {why}")
         if "high_b" in scores:
             a, b = deep.false_confirmations, scores["high_b"].false_confirmations

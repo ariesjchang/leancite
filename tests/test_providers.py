@@ -6,14 +6,13 @@ import httpx
 import pytest
 
 from leancite import cli, providers
-from leancite.bench import data, smoke
-from leancite.bench.run import run, setup
+from leancite.bench import data, score
+from leancite.bench.run import Arm, run, setup
 from leancite.bench.scripted import Scripted
 from leancite.providers import MAX_SEARCHES, PROVIDERS, Claude, OpenAI, ProviderError
 from leancite.web import Page
 
 CLAIMS = Path(__file__).parents[1] / "benchmark" / "claims.jsonl"
-SMOKE = smoke.pick(data.load(CLAIMS, "dev"))
 
 
 def live(cls, *replies):
@@ -199,51 +198,76 @@ def test_the_test_run_needs_a_frozen_setup_that_a_pilot_has_passed(tmp_path, mon
         cli.freeze(CLAIMS, "openai", tmp_path, frozen)
 
 
-# --- the smoke test
+# --- your own model and claims
 
-def test_a_whole_smoke_run_works_through_both_apis_and_keeps_the_key_out_of_its_files(tmp_path, monkeypatch):
+MINE = """
+from decimal import Decimal
+from leancite import Answer, BaseProvider, Price
+class Mine(BaseProvider):
+    vendor, model, key_name = "Acme", "acme-1", "ACME_KEY"
+    price = Price(Decimal(1), Decimal(2), Decimal(0), Decimal(0), Decimal(0))
+    def allow(self, url): return True, "ok"
+    def fetch(self, url):
+        from leancite.web import Page
+        return Page("text/plain", "record")
+    def _ask(self, prompt, effort, max_output, search):
+        text = ('{"checkable": true, "candidates": [{"url": "https://a.example/1"}]}' if search else
+                '{"page_read": true, "official": true, "parts": [{"i": 0, "verdict": "confirmed", "missing": []}]}')
+        return Answer(text, Decimal({"low": "0.01", "medium": "0.02", "high": "0.04"}[effort]), self.model, searches=1)
+"""
+
+
+def test_anyone_can_compare_efforts_with_their_own_model_and_claims(tmp_path, monkeypatch, capsys):
+    (tmp_path / "mine.py").write_text(MINE)
+    claims = tmp_path / "claims.jsonl"
+    claims.write_text("".join(json.dumps({"id": f"c{n}", "text": f"claim {n}", "label": label}) + "\n"
+                              for n, label in enumerate(("supported", "refuted", "supported"))))
+    who = f"{tmp_path / 'mine.py'}:Mine"
+
+    def go(*more):
+        monkeypatch.setattr("sys.argv", ["leancite", "compare", who, "--claims", str(claims), "--runs",
+                                         str(tmp_path / "runs"), *more])
+        cli.main()
+        return capsys.readouterr().out
+
+    text = go()
+    assert "Acme, model acme-1" in text and "3 claims" in text and "ACME_KEY: NOT SET" in text
+    assert not (tmp_path / "runs").exists()
+    monkeypatch.setenv("ACME_KEY", "k")
+    text = go("--spend", "--quick", "--limit", "0.25")      # stops part-way: only whole claims are scored
+    assert text.startswith("Stopped:") and "1 of 3 claims" in text
+    text = go("--spend", "--quick")                          # a higher limit carries it on
+    assert "3 of 3 claims" in text and "| low | 1 of 1" in text and ": safe" not in text
+    assert len(list((tmp_path / "runs").iterdir())) == 1
+
+
+def test_a_provider_or_claim_that_cannot_be_used_is_named(tmp_path):
+    (tmp_path / "mine.py").write_text(MINE)
+    for bad in ("gemini", "nowhere.py:Mine", f"{tmp_path / 'mine.py'}:Missing"):
+        with pytest.raises(ProviderError):
+            cli.provider_class(bad)
+    f = tmp_path / "c.jsonl"
+    for bad in ({"id": "a", "text": "t"}, {"id": "a", "text": "t", "label": "true"}):
+        f.write_text(json.dumps(bad))
+        with pytest.raises(ValueError, match="line 1"):
+            data.load(f)
+
+
+# --- a whole run through both APIs
+
+def test_a_run_works_through_both_apis_and_keeps_the_key_out_of_its_files(tmp_path, monkeypatch):
     monkeypatch.setattr(providers._Live, "allow", lambda self, url: (True, "ok"))
     monkeypatch.setattr(providers._Live, "fetch", lambda self, url: Page("text/plain", "record"))
     found = json.dumps({"checkable": True, "parts": [{"text": "t", "core": True, "basis": "official_record"}],
                         "candidates": [{"url": "https://a.example/1"}]})
     reading = json.dumps({"page_read": True, "official": True,
                           "parts": [{"i": 0, "verdict": "confirmed", "missing": []}]})
+    items, arms = [i for i in data.load(CLAIMS, "dev") if i.label == "refuted"][:3], (Arm("low", "low"),)
     for name, make in (("claude", lambda t, s: claude(t, s, input_tokens=9000)),
                        ("openai", lambda t, s: openai(t, ("search",) * s, tokens_in=9000))):
-        p, _, _ = live(PROVIDERS[name], *[make(*x) for _ in range(12) for x in ((found, 2), (reading, 0))])
-        rows = run(SMOKE, smoke.ARMS, p, tmp_path / name, smoke.LIMIT_USD, setup(CLAIMS, smoke.ARMS, p))
-        s = smoke.summary(name, SMOKE, rows, smoke.finished(rows))
-        assert (s.claims, s.problems, s.false_confirmations, s.wrong) == (6, (), 6, 8)
-        assert s.cost_usd == 12 * D("0.056")
+        p, _, _ = live(PROVIDERS[name], *[make(*x) for _ in items for x in ((found, 2), (reading, 0))])
+        rows = run(items, arms, p, tmp_path / name, D(5), setup(CLAIMS, arms, p))
+        got = score.score(items, rows, "low")
+        assert (len(got.false_confirmations), got.cost_usd, got.cost_is_measured) == (3, 3 * D("0.056"), True)
         assert rows[0]["sources"] == [{"url": "https://a.example/1", "outcome": "read", "facts": []}]
         assert all("sk-secret" not in f.read_text() for f in (tmp_path / name).iterdir())
-
-
-def test_the_smoke_claims_are_a_mix_from_the_development_split():
-    assert [i.id for i in SMOKE] == list(smoke.IDS)
-    assert {i.label for i in SMOKE[:4]} == set(data.LABELS) and {i.lang for i in SMOKE[:4]} == {"en", "ko"}
-
-
-def result(name, forecast=100, wrong=0, false=0, problems=()):
-    return smoke.Smoke(name, 6, D(1), D(forecast), wrong, false, 0, problems)
-
-
-@pytest.mark.parametrize("a,b,who", [
-    (result("a", 79), result("b", 100), "a"),                          # clearly cheaper
-    (result("a", 90, wrong=2), result("b", 100, wrong=1), "b"),        # close on cost: fewer wrong answers
-    (result("a", 90), result("b", 100), None),                         # too close: a person decides
-    (result("a", 50, wrong=2, false=2), result("b", 100), None),       # cheap but confirms false claims
-    (result("a", 10, problems=("x",)), result("b", 100), "b"),
-    (result("a", problems=("x",)), result("b", problems=("x",)), None)])
-def test_the_choice_follows_the_rule_in_either_order(a, b, who):
-    assert smoke.choose(a, b)[0] == smoke.choose(b, a)[0] == who
-
-
-def test_problems_are_found():
-    rows = [{"id": i.id, "arm": a.name, "verdict": "confirmed", "cost_usd": "0.60", "cost_is_measured": n > 0,
-             "complete": n > 1} for n, i in enumerate(SMOKE[:3]) for a in smoke.ARMS]
-    assert len(smoke.summary("a", SMOKE, rows, smoke.finished(rows)).problems) == 4
-    silent = [r | {"verdict": "not_found"} for r in rows]
-    assert smoke.summary("a", SMOKE, silent, smoke.finished(rows)).unsettled == 6
-    assert smoke.finished(rows[:-1]) == {i.id for i in SMOKE[:2]}
-    assert smoke.summary("a", SMOKE, [], set()).claims == 0

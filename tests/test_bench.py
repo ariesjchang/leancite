@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from leancite import Answer
+from leancite import Answer, cli
 from leancite.bench import data, score
 from leancite.bench.run import ARMS, Arm, require_frozen, run, setup
 from leancite.bench.scripted import UNSETTLED, WRONGLY_CONFIRMS, Scripted
@@ -180,3 +180,24 @@ def test_an_unreported_search_count_makes_the_cost_an_assumption(tmp_path):
     arms, p = (Arm("high_a", "high"),), Silent(ITEMS[:3])
     rows = run(ITEMS[:3], arms, p, tmp_path, D(9), setup(CLAIMS, arms, p))
     assert not score.score(ITEMS[:3], rows, "high_a").cost_is_measured and rows[0]["searches"] is None
+
+
+def test_no_setup_is_called_safe_on_too_few_false_claims():
+    items = [i for i in ITEMS if i.label == "refuted"][:3]
+    rows = [{"id": i.id, "arm": arm, "verdict": "differs", "cost_usd": cost, "cost_is_measured": True}
+            for i in items for arm, cost in (("high_a", "0.10"), ("medium", "0.05"))]
+    assert "- medium: safe" in score.report(items, rows, "x")
+    assert "- medium: cannot say" in score.report(items, rows, "x", 50)
+
+
+def test_the_published_tables_follow_from_the_published_answers():
+    text = cli.results(CLAIMS, BENCH / "results.csv")
+    page = (BENCH.parent / "docs" / "RESULTS.md").read_text(encoding="utf-8")
+    names = {"high_a": "High, run 1", "high_b": "High, run 2", "medium": "Medium", "low": "Low, run 1",
+             "low_b": "Low, run 2", "memory": "Memory, no search"}
+    whole = text.split("Simple claims")[0]
+    for arm, name in names.items():
+        cells = [c.strip() for c in next(x for x in whole.splitlines() if x.startswith(f"| {arm} |")).split("|")[2:-1]]
+        cost = cells[4].split(" ")[0]
+        assert f"| {name} | {cells[0].split(' (')[0]} | {cells[1]} | {cells[2]} | {cells[3]} | {cost} |" in page
+    assert whole.count("safe: saves") == 5 and "not safe: saves 19%" in whole

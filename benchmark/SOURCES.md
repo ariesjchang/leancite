@@ -1,7 +1,7 @@
 # Sources and their reuse terms
 
-Each source's own terms, read on 22 and 23 December 2026. This is a reading, not legal advice. The benchmark holds single facts
-taken from these records, and no copied pages.
+Each source's own terms, read on 22 and 23 December 2026. This is a reading, not legal advice.
+The benchmark holds single facts taken from these records, and no copied pages.
 
 | Source | Claims | Terms | Credit |
 | --- | ---: | --- | --- |
@@ -19,8 +19,8 @@ The other 28 claims are unverifiable by design and have no source.
 
 ## World Bank
 
-Some World Bank indicators belong to third parties and carry other terms. The six used here do not: the metadata of
-each one gives its licence as CC BY 4.0.
+Some World Bank indicators belong to third parties and carry other terms. The six used here do not:
+the metadata of each one gives its licence as CC BY 4.0.
 
 - The World Bank: World Development Indicators: International Monetary Fund, International Financial Statistics
   ([FP.CPI.TOTL.ZG](https://api.worldbank.org/v2/sources/2/series/FP.CPI.TOTL.ZG/metadata?format=json), inflation)
@@ -36,13 +36,14 @@ each one gives its licence as CC BY 4.0.
   and [NY.GDP.MKTP.KD.ZG](https://api.worldbank.org/v2/sources/2/series/NY.GDP.MKTP.KD.ZG/metadata?format=json), GDP
   growth)
 
-**Changes made:** values are rounded and put into sentences. In refuted claims they are **deliberately wrong**, and do
-not represent what the World Bank or any other source published.
+**Changes made:** values are rounded and put into sentences. In refuted claims they are
+**deliberately wrong**, and do not represent what the World Bank or any other source published.
 
 ## NASA JPL
 
-JPL is run by Caltech for NASA, so its work is not automatically in the public domain as a federal agency's is. The
-site states no licence for its data, but it tells users how to cite what they download. The 9 claims use single facts
-with that citation. If JPL objects, they can be left out without affecting the others.
+JPL is run by Caltech for NASA, so its work is not automatically in the public domain as a federal
+agency's is. The site states no licence for its data, but it tells users how to cite what they download.
+The 9 claims use single facts with that citation. If JPL objects, they can be left out without affecting
+the others.
 
 No source named here has endorsed this project. Its logos and seals are not used.

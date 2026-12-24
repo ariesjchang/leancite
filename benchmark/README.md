@@ -14,8 +14,10 @@ records. No fact is tested in both splits.
 | --- | --- |
 | `claims.jsonl` | The claims, each with its label, its set, the record behind it and what makes it hard |
 | `labels.csv` | The label and note from the review of each claim |
+| `results.csv` | Every answer in the test run: the verdict, its cost and the page that decided it |
 | `SOURCES.md` | Reuse terms and credits |
-| `frozen.json` | The exact setup that the test run must match |
+| `LICENSE` | CC BY 4.0, for everything in this folder |
+| `frozen.json` | The exact setup of the test run |
 
 ## How the claims were made
 
@@ -39,8 +41,9 @@ benchmark, not collected from real posts. Each is hard in one main way:
 
 ## How they were labelled
 
-Aries Chang labelled every claim against its linked record, in a sheet that did not show the drafted labels. GPT Sol
-6.2 Work and Claude Sonnet 5.6 then checked his labels, and arranged the notes and their links.
+[Aries Chang](https://github.com/ariesjchang) labelled every claim against its linked record, in a sheet
+that did not show the drafted labels. GPT Sol 6.2 Work and Claude Sonnet 5.6 then checked his labels, and arranged the
+notes and their links.
 The simple claims were finished on 22 December 2026 and the harder ones on 23 December.
 
 No supported claim turned out to be refuted, or the reverse. Seven other drafts, five simple and two harder, were dropped
@@ -55,5 +58,5 @@ at this stage because their wording could be read in more than one way. None of 
 - **One labeller.** The labels are one person's, checked by two models. Claude drafted every claim. A model related to
   any of them may find the benchmark easier than another would.
 - **Few sources.** US agencies supply most of the records.
-- **Small test split.** With 74 refuted claims, 18 of them harder, only large differences between setups can be seen.
+- **Small test.** It has 74 refuted claims, 18 of them harder, so small differences between setups would not show.
 - **A fixed date.** Agencies revise their data. Each claim is judged as of the date it was drafted.

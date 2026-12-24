@@ -2,7 +2,8 @@
 
 The question: when is a cheaper check as safe as an expensive one?
 
-Each claim is checked at low, medium and high search effort, and once from memory with no search.
+Each claim is checked at low, medium and high search effort, and once from memory with no search. Search effort
+is the model's reasoning effort while it looks for sources.
 High effort runs twice, to show how much answers vary by chance. Everything else is the same:
 the model, the prompts, the pages as plain text and the code that decides the verdict.
 
@@ -23,17 +24,28 @@ an average could hide a difference. Each set alone is too small to carry a verdi
 
 ## What keeps it honest
 
-- **Faults were fixed on separate claims.** The 60 development claims are used for that, and their
-  scores are not results. The test claims are not used.
+- **Faults were fixed on separate claims.** The 60 development claims were used for that, and their
+  scores are not results. The test claims were not used.
 - **The harder claims came later.** The checker made few mistakes on the first 40 development claims, so 58
   harder ones were added before any test claim was run.
-- **The setup is frozen.** `benchmark/frozen.json` records the model, prompts, code and claims.
-  The test refuses to run on anything else.
+- **The setup was frozen.** `benchmark/frozen.json` records the model, prompts, code and claims, and the
+  commit is tagged `frozen-test-setup`. The test refuses to run on anything else.
 - **No claim is dropped or relabelled after the results are seen.** A label found to be wrong is
   reported beside them.
 
 ## The model
 
 The test uses GPT-6.2 Sol with OpenAI's web search. In a trial of six development claims, it and
-Claude Sonnet 5.6 did equally well, and it cost less. Several other search services were ruled out
+Claude Sonnet 5.6 did equally well, and it cost less. The code for that trial is in the tagged commit. Several other search services were ruled out
 because their terms restrict storing or publishing results.
+
+## Running it again
+
+Without `--spend`, these commands only show what they would do. A stopped run carries on where it left off.
+To test another model or your own claims, use [`leancite compare`](YOUR-MODELS.md) instead.
+
+```sh
+uv run leancite pilot openai --spend     # the 60 development claims
+uv run leancite freeze openai            # record the setup that the test run must match
+uv run leancite test openai --spend      # the 162 test claims
+```

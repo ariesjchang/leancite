@@ -10,6 +10,7 @@ from .prompts import QUOTE_WORDS
 from .verdict import BASES, DECISIVE, Part, PartReading, SourceReading, host
 
 MAX_PARTS, MAX_CANDIDATES = 4, 5
+NO_ANSWER = "the reader gave no usable answer"
 
 
 def obj(text: str) -> dict[str, Any]:
@@ -66,7 +67,7 @@ def under(url: str, hosts: tuple[str, ...]) -> bool:
 
 def reading(text: str, source: SourceReading, n_parts: int, via: str) -> SourceReading:
     got = obj(text)
-    if got.get("page_read") is not True:
+    if got.get("page_read") is False:
         return SourceReading(source.url, source.title, source.publisher, via=via)
     out = []
     for p in _list(got.get("parts")):
@@ -79,6 +80,8 @@ def reading(text: str, source: SourceReading, n_parts: int, via: str) -> SourceR
         differs = _text(p.get("differs"), 300) if v in ("differs", "contradicted") else None
         facts = tuple(f for x in _list(p.get("facts")) if (f := _text(x, 300)))[:8] if v == "not_addressed" else ()
         out.append(PartReading(i, v, missing, differs, _quote(p.get("quote")), _text(p.get("note"), 300), facts))
+    if got.get("page_read") is not True or not out:     # an empty answer is not a page that was read and said nothing
+        return SourceReading(source.url, source.title, source.publisher, skipped=NO_ANSWER, via=via)
     return SourceReading(source.url, source.title, source.publisher, got.get("official") is True, True, None, via,
                          tuple(out), _text(got.get("published_on"), 40), _text(got.get("later_change"), 400))
 

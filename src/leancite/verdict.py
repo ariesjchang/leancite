@@ -15,6 +15,7 @@ Claim verdicts
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import urlsplit
@@ -23,6 +24,10 @@ Basis = Literal["official_record", "company_statement", "media_report", "history
 BASES = ("official_record", "company_statement", "media_report", "history")
 VERDICTS = ("confirmed", "core_confirmed", "incomplete", "differs", "contradicted", "not_found", "not_checkable")
 DECISIVE = ("confirmed", "differs", "contradicted")
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
+DATES = re.compile(rf"\d{{4}}-\d\d-\d\d|\d+\s*[년월일]|{_MONTH}\s+\d{{1,2}}(?![\d.,]*\d)|"
+                   rf"\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH}|(?<![\d.,])(?:19|20)\d\d(?![\d.,]*\d)")
+NUMBER = re.compile(r"(?<![\w.])(?<!\w-)\d[\d,]*+(?:\.\d+)?+(?!-[A-Z])")     # but not in a name: 10-K, Q3, COVID-19
 
 
 @dataclass(frozen=True)
@@ -97,6 +102,11 @@ def host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
+def figures(text: str) -> set[str]:
+    """The numbers in a text, leaving out dates and names: a page may well show an amount and not its filing date."""
+    return {n.replace(",", "") for n in NUMBER.findall(DATES.sub(" ", text))}
+
+
 def part_results(sources: list[SourceReading], parts: list[Part]) -> list[PartResult]:
     """The deciding reading for each part.
 
@@ -104,6 +114,7 @@ def part_results(sources: list[SourceReading], parts: list[Part]) -> list[PartRe
     - An official record outranks other pages only where it speaks to the part in full. One that is silent, or that
       states the part incompletely, does not override a report that confirms it.
     - Pages of equal rank that disagree make the part "differs", never a silent choice of one of them.
+    - A page confirms no part whose own figure it does not give, whatever the reader called it.
     """
     out = []
     for i, part in enumerate(parts):
@@ -113,6 +124,8 @@ def part_results(sources: list[SourceReading], parts: list[Part]) -> list[PartRe
                 continue
             for p in s.parts:
                 if p.index == i and p.verdict in DECISIVE:
+                    if p.verdict == "confirmed" and figures(part.text) & figures(" ; ".join(p.missing)):
+                        continue
                     found.append((s, p, "details" if p.verdict == "confirmed" and p.missing else p.verdict))
         pool = [f for f in found if f[0].official and f[2] != "details"] or found
         kinds = {v for _, _, v in pool}

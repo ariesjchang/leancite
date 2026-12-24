@@ -41,6 +41,7 @@ The verdict rules are in `src/leancite/verdict.py`:
 - A page that does not mention something never counts against it.
 - An official record outranks other pages only where it addresses that part in full.
 - Pages of equal rank that disagree give `differs`, never a silent choice.
+- A page that does not give the claim's own figure cannot confirm that part.
 - "Nothing says so" and "nothing could be opened" are reported as different reasons.
 
 Other rules are in the reader's prompt, so they depend on the model following them:

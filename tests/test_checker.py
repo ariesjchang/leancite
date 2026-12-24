@@ -69,6 +69,14 @@ def test_broken_answers_never_become_a_verdict():
         assert go(World([found([part("a")], GOV)], {GOV: bad})).verdict == "not_found", bad
 
 
+def test_an_empty_answer_is_not_reported_as_a_page_that_said_nothing():
+    for bad in ("", '{"page_read": true, "parts": []}', '{"page_read": true}'):
+        got = go(World([found([part("a")], GOV)], {GOV: bad}))
+        assert "no usable answer (1)" in got.reason and "silent" not in got.reason, bad
+    silent = go(World([found([part("a")], GOV)], {GOV: page(says(0, "not_addressed"))}))
+    assert "silent on the claim (1)" in silent.reason
+
+
 def test_candidates_that_are_not_pages_are_dropped_or_skipped():
     w = World([found([part("a")], "ftp://x.example/a", "javascript:1", "https://vertexaisearch.cloud.google.com/r/1",
                      GOV, GOV)], {GOV: page(says(0, "confirmed"))})

@@ -30,6 +30,10 @@ an average could hide a difference. Each set alone is too small to carry a verdi
   harder ones were added before any test claim was run.
 - **The setup was frozen.** `benchmark/frozen.json` records the model, prompts, code and claims, and the
   commit is tagged `frozen-test-setup`. The test refuses to run on anything else.
+- **Two safeguards came after the test.** An empty answer from the reader is now reported as unusable,
+  not as a page that said nothing. A page that does not give the claim's own figure can no longer
+  confirm that part. An empty answer never decided a verdict, and the figure rule changes none of
+  the saved ones. The code that was tested is at the tag.
 - **No claim is dropped or relabelled after the results are seen.** A label found to be wrong is
   reported beside them.
 

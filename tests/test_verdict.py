@@ -1,5 +1,5 @@
 from leancite import Part, PartReading, SourceReading, combine
-from leancite.verdict import settled
+from leancite.verdict import figures, settled
 
 
 def src(url, *readings, official=False):
@@ -43,6 +43,22 @@ def test_a_missing_detail_leaves_the_core_confirmed():
     parts = [Part("a"), Part("in September", core=False)]
     assert combine(parts, [src("https://a.example/", R(0, "confirmed"))]).verdict == "core_confirmed"
     assert combine(ONE, [src("https://a.example/", R(0, "confirmed", "2024"))]).verdict == "core_confirmed"
+
+
+def test_a_page_without_the_claims_own_figure_confirms_nothing():
+    claim = [Part("Apple's fiscal 2023 net income was $97.0 billion.")]
+    for missing in ("the $97.0 billion figure", "97.0"):
+        assert combine(claim, [src("https://a.example/", R(0, "confirmed", missing))]).verdict == "not_found"
+    assert combine(claim, [src("https://a.example/", R(0, "confirmed", "fiscal 2023"))]).verdict == "core_confirmed"
+    full = src("https://b.example/", R(0, "confirmed"))
+    assert combine(claim, [src("https://a.example/", R(0, "confirmed", "97.0")), full]).verdict == "confirmed"
+
+
+def test_dates_and_form_names_are_not_figures():
+    assert figures("The 10-K filed on October 27, 2010 shows $8,235 million, up 14.6% from 2009") == {"8235", "14.6"}
+    assert figures("2010년 10월 27일에 낸 10-K의 순이익은 61.2억 달러") == {"61.2"}
+    assert figures("On 2026-12-23, 3 March and in Q3 2024, COVID-19 (코로나19)") == set()
+    assert figures("2,010 cases by May 2020") == {"2010"}
 
 
 def test_a_missing_core_part_is_incomplete_and_a_wrong_detail_differs():

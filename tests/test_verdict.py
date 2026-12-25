@@ -59,6 +59,46 @@ def test_dates_and_form_names_are_not_figures():
     assert figures("2010년 10월 27일에 낸 10-K의 순이익은 61.2억 달러") == {"61.2"}
     assert figures("On 2026-12-23, 3 March and in Q3 2024, COVID-19 (코로나19)") == set()
     assert figures("2,010 cases by May 2020") == {"2010"}
+    assert figures("signed in the 3rd quarter") == figures("3분기, 오후 3시") == set()
+
+
+def test_a_length_of_time_is_a_figure_and_a_date_is_not():
+    for text, n in (("45일 이내에", "45"), ("5년간 공급한다", "5"), ("30일 전에", "30"), ("10월 3일간", "3"),
+                    ("3분기 연속", "3"), ("12개월 동안", "12"), ("within 45 days", "45")):
+        assert figures(text) == {n}, text
+    assert figures("2025년 10월 27일 오후 3시, 3월, 5 May and Sept. 30") == set()
+
+
+def test_a_word_that_starts_like_a_month_hides_no_figure():
+    assert figures("Margin 19%") == {"19"} and figures("12 Marriott hotels") == {"12"}
+
+
+def test_a_rank_and_an_amount_in_yuan_are_figures():
+    assert figures("시가총액 1위") == figures("No. 1 by value") == {"1"}
+    assert figures("가격은 1,200위안") == {"1200"} and figures("환율은 7.2위안") == {"7.2"}
+    assert figures("1,500일") == {"1500"}
+
+
+def test_a_figure_written_against_the_word_before_it_is_still_a_figure():
+    assert figures("약1,500명") == figures("약 1,500명") == figures("1,500명") == {"1500"}
+    assert figures("9만1,500명") == figures("9만 1,500명") == {"91500"}
+    assert figures("3조 500억원") == {"30500"} != figures("3,500억원")
+    claim = [Part("종사자는 약1,500명이다")]
+    assert combine(claim, [src("https://a.example/", R(0, "confirmed", "1,500명"))]).verdict == "not_found"
+
+
+def test_an_amount_repeated_in_another_currency_is_not_the_claims_own_figure():
+    assert figures("a $45 billion (59.4 trillion won) plant") == {"45"}
+    assert not figures("약 1억 5,200만 달러(1억 4,000만 유로)") & figures("1억 4,000만 유로")
+    assert figures("450억달러(59조4천억원) 규모") == {"450"}
+    assert figures("net income ($97.0 billion) rose") == {"97.0"}          # in brackets, but the only amount given
+    assert figures("매출(105억 달러)이 늘었다") == {"105"}
+
+
+def test_another_amount_in_brackets_is_still_a_figure():
+    assert figures("매출 105억 달러(영업이익 20억 달러)") == {"105", "20"}
+    assert figures("revenue of $97 billion (up from $90 billion)") == {"97", "90"}
+    assert figures("$45 billion ($40 billion)") == {"45", "40"}
 
 
 def test_a_missing_core_part_is_incomplete_and_a_wrong_detail_differs():

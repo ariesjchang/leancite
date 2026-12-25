@@ -24,10 +24,20 @@ Basis = Literal["official_record", "company_statement", "media_report", "history
 BASES = ("official_record", "company_statement", "media_report", "history")
 VERDICTS = ("confirmed", "core_confirmed", "incomplete", "differs", "contradicted", "not_found", "not_checkable")
 DECISIVE = ("confirmed", "differs", "contradicted")
-_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
-DATES = re.compile(rf"\d{{4}}-\d\d-\d\d|\d+\s*[년월일]|{_MONTH}\s+\d{{1,2}}(?![\d.,]*\d)|"
-                   rf"\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH}|(?<![\d.,])(?:19|20)\d\d(?![\d.,]*\d)")
-NUMBER = re.compile(r"(?<![\w.])(?<!\w-)\d[\d,]*+(?:\.\d+)?+(?!-[A-Z])")     # but not in a name: 10-K, Q3, COVID-19
+_MONTH = (r"\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|"
+          r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b\.?")
+# Points in time, never lengths of time: 10월 27일 is a date, 45일 and 5년 are figures, and so is 3분기 연속.
+DATES = re.compile(rf"\d{{4}}-\d\d-\d\d|(?<![\d.,])(?:\d{{4}}년|\d{{1,2}}월(?:\s*\d{{1,2}}일(?!간))?|"
+                   rf"\d{{1,2}}시(?![간장설리])|[1-4]분기(?!\s*(?:간|연속|만에|동안|째))|"
+                   rf"[1-4](?:st|nd|rd|th)\s+quarter(?!\s+in a row)|\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH}|"
+                   rf"(?:19|20)\d\d(?![\d.,]*\d))|{_MONTH}\s+\d{{1,2}}(?![\d.,]*\d)")
+# Not in a name (10-K, Q3, COVID-19, 코로나19). Korean may set an amount against the word before it: 약1,500명.
+NUMBER = re.compile(r"(?:(?<=[약총만억조천])|(?<![\w.,])(?<!\w-))\d[\d,]*+(?:\.\d+)?+(?!-[A-Z])")
+COMPOUND = re.compile(r"(?<=\d)[조억만] ?(\d[\d,]*)")       # 1억 5,200만 is one figure, not a 1 and a 5,200
+_SCALE = r"(?:\s*(?:m|b|tr)illion)?"
+_AMOUNT = (rf"(?:[$€£¥₩]\s*\d[\d.,]*{_SCALE}|"
+           rf"\d[\d.,조억만천 ]*{_SCALE}\s*(?:달러|유로|엔|위안|원|dollars|euros|yen|yuan|won))")
+CONVERTED = re.compile(rf"({_AMOUNT})\s*\((?:약|about|approximately|roughly)?\s*({_AMOUNT})\)")
 
 
 @dataclass(frozen=True)
@@ -102,9 +112,16 @@ def host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
+def _currency(amount: str) -> str:
+    return re.sub(rf"[\d.,조억만천\s]|{_SCALE}", "", amount)
+
+
 def figures(text: str) -> set[str]:
-    """The numbers in a text, leaving out dates and names: a page may well show an amount and not its filing date."""
-    return {n.replace(",", "") for n in NUMBER.findall(DATES.sub(" ", text))}
+    """The numbers in a text, leaving out dates and names, and an amount repeated in another currency: a page may well
+    show an amount and not its filing date or its value in won."""
+    text = CONVERTED.sub(lambda m: m[0] if _currency(m[1]) == _currency(m[2]) else m[1], text)
+    text = COMPOUND.sub(lambda m: m[1].replace(",", "").zfill(4), DATES.sub(" ", text))
+    return {n.replace(",", "") for n in NUMBER.findall(text)}
 
 
 def part_results(sources: list[SourceReading], parts: list[Part]) -> list[PartResult]:

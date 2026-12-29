@@ -119,8 +119,8 @@ wrong conclusion. Some of the claims are **deliberately false**; use them only w
 
 ## How it was made
 
-This is a personal project by [Aries Chang](https://github.com/ariesjchang), who architects its design and
-labels the benchmark.
+This is a personal project by [Aries Chang](https://ariesjchang.com), who architects its design and
+labels the benchmark. The [leancite case study](https://ariesjchang.com/projects/leancite) explains the test and its results.
 
 AI models used:
 
